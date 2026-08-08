@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Replicant Elimination</title>
+<style>
+  :root{
+    --bg:#08152e;
+    --panel:#102653;
+    --gold:#ffd34d;
+    --cream:#fff8dc;
+    --blue:#38a8ff;
+    --purple:#8d5cff;
+    --red:#ff4d6d;
+    --green:#42e695;
+    --dark:#040a17;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;font-family:Arial,Helvetica,sans-serif;background:
+    radial-gradient(circle at 50% 0%,#173a76 0,#08152e 48%,#030711 100%);
+    color:white;overflow-x:hidden}
+  body:before{
+    content:"";position:fixed;inset:0;pointer-events:none;opacity:.13;
+    background-image:
+      radial-gradient(circle,#fff 1px,transparent 1.5px);
+    background-size:34px 34px;
+  }
+  .app{width:min(1400px,100%);margin:auto;padding:16px}
+  .marquee{
+    border:5px solid var(--gold); border-radius:24px; padding:14px 22px; text-align:center;
+    background:linear-gradient(#1d3e7d,#102653); box-shadow:0 0 24px #ffd34d66,inset 0 0 25px #0008;
+    position:relative; overflow:hidden;
+  }
+  .marquee:before,.marquee:after{
+    content:"";position:absolute;left:0;right:0;height:10px;top:3px;
+    background:repeating-linear-gradient(90deg,#fff 0 10px,transparent 10px 30px);
+    filter:drop-shadow(0 0 5px #fff); animation:blink 1s steps(2) infinite
+  }
+  .marquee:after{top:auto;bottom:3px;animation-delay:.5s}
+  @keyframes blink{50%{opacity:.35}}
+  .title{font-size:clamp(28px,5vw,62px);font-weight:900;letter-spacing:3px;color:var(--gold);
+    text-shadow:0 4px 0 #6a4d00,0 0 16px #ffd34d88;margin:8px}
+  .subtitle{font-size:clamp(12px,1.5vw,18px);letter-spacing:4px;text-transform:uppercase;color:#d8ebff}
+  .layout{display:grid;grid-template-columns:1.35fr .65fr;gap:16px;margin-top:16px}
+  .panel{
+    background:linear-gradient(145deg,#132d60dd,#0c1d42ee);
+    border:2px solid #4c82d7;border-radius:22px;padding:16px;box-shadow:0 12px 30px #0008,inset 0 0 30px #0f224e;
+  }
+  .topbar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px}
+  .stat{background:#08152e;border:1px solid #5f8de0;border-radius:12px;padding:10px;text-align:center}
+  .stat small{display:block;color:#9ec9ff;font-size:11px;text-transform:uppercase;letter-spacing:1.4px}
+  .stat strong{font-size:25px;color:var(--gold)}
+  .board{
+    min-height:280px;background:#0a382e;border:9px solid #d8b340;border-radius:20px;padding:18px;
+    display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 30px #00170f,0 0 20px #ffd34d33;
+  }
+  .quote-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;max-width:950px}
+  .tile{
+    width:42px;height:55px;border-radius:4px;background:#f7f6e8;color:#102653;
+    display:flex;align-items:center;justify-content:center;font-weight:900;font-size:27px;
+    box-shadow:inset 0 0 0 2px #bfbda7,0 3px 0 #888;
+  }
+  .tile.space{width:18px;background:transparent;box-shadow:none}
+  .tile.punc{background:#d8f2df;color:#17392d}
+  .hint{text-align:center;margin:12px 0;color:#b9d8ff;font-style:italic}
+  .keyboard{display:grid;grid-template-columns:repeat(13,1fr);gap:6px;margin-top:10px}
+  .key{
+    padding:10px 4px;border-radius:8px;border:1px solid #5a8ee6;
+    color:#fff;background:linear-gradient(#2f64b9,#173e7b);font-weight:800;cursor:pointer;
+    box-shadow:0 3px 0 #08152e;transition:.12s transform,.12s filter
+  }
+  .key:hover:not(:disabled){filter:brightness(1.25);transform:translateY(-1px)}
+  .key:disabled{opacity:.25;cursor:not-allowed}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+  button.action{
+    border:0;border-radius:14px;padding:12px 18px;font-size:15px;font-weight:900;cursor:pointer;
+    background:linear-gradient(#ffd95f,#d39b09);color:#15203d;box-shadow:0 4px 0 #7b5500,0 0 12px #ffd34d55;
+  }
+  button.action.secondary{background:linear-gradient(#65bfff,#2577c8);color:#fff;box-shadow:0 4px 0 #0c4780}
+  button.action.danger{background:linear-gradient(#ff6b86,#d6385a);color:#fff;box-shadow:0 4px 0 #7a1731}
+  .right{display:flex;flex-direction:column;gap:16px}
+  .stage{height:360px;position:relative;overflow:hidden;background:
+    radial-gradient(circle at 50% 75%,#4e2e85 0,#18275d 42%,#070d22 80%);
+    border-radius:18px;border:2px solid #644fd1;
+  }
+  .curtain{position:absolute;top:0;bottom:0;width:25%;background:linear-gradient(90deg,#551024,#b7284d,#551024);
+    z-index:2;box-shadow:inset -12px 0 15px #0006}
+  .curtain.left{left:0;clip-path:polygon(0 0,100% 0,76% 100%,0 100%)}
+  .curtain.right{right:0;transform:scaleX(-1);clip-path:polygon(0 0,100% 0,76% 100%,0 100%)}
+  .floor{position:absolute;left:18%;right:18%;bottom:-26%;height:50%;border-radius:50%;
+    background:radial-gradient(ellipse,#b89fff,#35246c 70%);transform:perspective(400px) rotateX(55deg)}
+  .host{position:absolute;bottom:24px;left:12%;width:100px;height:220px;z-index:4}
+  .host .head{position:absolute;top:0;left:25px;width:52px;height:62px;border-radius:50%;background:#e9b891}
+  .host .hair{position:absolute;top:-5px;left:20px;width:62px;height:40px;border-radius:50% 50% 35% 35%;background:#e3c55a}
+  .host .body{position:absolute;top:57px;left:17px;width:70px;height:104px;border-radius:30px 30px 10px 10px;background:linear-gradient(#ffdd6e,#c99715)}
+  .host .arm{position:absolute;top:82px;left:70px;width:70px;height:17px;border-radius:10px;background:#e9b891;transform:rotate(-8deg);transform-origin:left}
+  .host .raygun{position:absolute;top:72px;left:126px;width:52px;height:27px;border-radius:7px;background:#a4caff;border:2px solid #fff;box-shadow:0 0 10px #4eeeff}
+  .host .leg{position:absolute;top:153px;width:22px;height:65px;background:#d9b139;border-radius:10px}
+  .host .leg.l{left:26px}.host .leg.r{left:57px}
+  .contestant{position:absolute;right:18%;bottom:28px;width:120px;height:245px;z-index:4;filter:drop-shadow(0 0 5px #fff2)}
+  .part{position:absolute;background:linear-gradient(#44d8ff,#1368c7);border:2px solid #b8f4ff;transition:.45s opacity,.45s transform,.45s filter}
+  .c-head{width:60px;height:65px;border-radius:50%;left:30px;top:0}
+  .c-body{width:74px;height:96px;border-radius:24px 24px 12px 12px;left:23px;top:62px}
+  .c-arm-l,.c-arm-r{width:24px;height:90px;border-radius:15px;top:70px}
+  .c-arm-l{left:2px;transform:rotate(6deg)} .c-arm-r{right:2px;transform:rotate(-6deg)}
+  .c-leg-l,.c-leg-r{width:28px;height:92px;border-radius:13px;top:150px}
+  .c-leg-l{left:28px}.c-leg-r{right:28px}
+  .gone{opacity:0!important;transform:scale(.1) rotate(120deg)!important;filter:blur(8px)}
+  .beam{position:absolute;z-index:3;height:8px;width:0;left:40%;top:47%;transform-origin:left;background:#7efcff;
+    box-shadow:0 0 8px #fff,0 0 20px #39e8ff;opacity:0}
+  .beam.fire{animation:zap .48s ease-out}
+  @keyframes zap{0%{opacity:1;width:0}45%{opacity:1;width:44%}100%{opacity:0;width:44%}}
+  .stage-text{position:absolute;left:0;right:0;top:18px;text-align:center;z-index:5;font-weight:900;color:#fff;
+    text-shadow:0 0 8px #000}
+  .wheel-wrap{display:flex;align-items:center;justify-content:center;position:relative;padding:6px}
+  .pointer{position:absolute;top:-2px;z-index:5;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:30px solid var(--gold)}
+  .wheel{
+    width:220px;height:220px;border-radius:50%;border:8px solid #f4c84f;position:relative;transition:transform 2.8s cubic-bezier(.12,.61,.12,1);
+    background:conic-gradient(#ff4d6d 0 45deg,#ffd34d 45deg 90deg,#41d6c3 90deg 135deg,#885cff 135deg 180deg,
+      #ff8f3d 180deg 225deg,#43a5ff 225deg 270deg,#4be070 270deg 315deg,#e851d4 315deg 360deg);
+    box-shadow:0 0 30px #ffd34d66,inset 0 0 20px #0006
+  }
+  .wheel:after{content:"SPIN";position:absolute;inset:65px;border-radius:50%;background:#0e2250;border:5px solid white;
+    display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--gold);letter-spacing:1px}
+  .spin-result{text-align:center;margin-top:5px;font-size:18px;color:var(--gold);font-weight:900}
+  .message{min-height:48px;text-align:center;padding:12px;border-radius:12px;background:#071630;border:1px solid #4268ad}
+  .modal{position:fixed;inset:0;background:#020716e8;display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .modal.show{display:flex}
+  .modal-card{max-width:620px;width:100%;background:linear-gradient(#193974,#0b1e43);border:3px solid var(--gold);
+    border-radius:25px;padding:25px;text-align:center;box-shadow:0 0 50px #ffd34d55}
+  .modal-card h2{font-size:42px;margin:8px;color:var(--gold)}
+  .modal-card p{font-size:18px;line-height:1.5}
+  .solvebox{display:flex;gap:8px;margin:15px auto;max-width:520px}
+  .solvebox input{flex:1;padding:13px;border-radius:10px;border:2px solid #7fb1ff;font-size:16px}
+  footer{text-align:center;opacity:.6;margin:18px;font-size:12px}
+  @media(max-width:950px){
+    .layout{grid-template-columns:1fr}
+    .keyboard{grid-template-columns:repeat(9,1fr)}
+  }
+  @media(max-width:560px){
+    .app{padding:8px}.panel{padding:10px}.topbar{grid-template-columns:1fr 1fr}
+    .keyboard{grid-template-columns:repeat(7,1fr)}
+    .tile{width:29px;height:41px;font-size:20px;gap:3px}
+    .quote-grid{gap:4px}.stage{height:320px}.wheel{width:180px;height:180px}.wheel:after{inset:52px}
+  }
+
+/* =========================================================
+   REPLICANT ELIMINATION — NEON-NOIR VISUAL SYSTEM
+   ========================================================= */
+:root{
+  --bg:#05090b;
+  --panel:#091216;
+  --gold:#ffb000;
+  --cream:#e9f7f4;
+  --blue:#00d9ff;
+  --purple:#9d4edd;
+  --red:#ff2a55;
+  --green:#00ff9c;
+  --dark:#020405;
+  --cyan:#42f5e9;
+  --amber:#ff9d00;
+  --acid:#d8ff3e;
+}
+html,body{
+  font-family:"Arial Narrow","Roboto Condensed","Segoe UI",Arial,sans-serif;
+  background:
+    linear-gradient(rgba(0,10,14,.72),rgba(2,5,7,.95)),
+    repeating-linear-gradient(180deg,transparent 0 3px,rgba(0,217,255,.025) 3px 4px),
+    radial-gradient(circle at 20% 0%,rgba(255,42,85,.24),transparent 31%),
+    radial-gradient(circle at 80% 20%,rgba(0,217,255,.20),transparent 34%),
+    #030608;
+  color:#dffcff;
+}
+body:before{
+  opacity:.22;
+  background:
+    linear-gradient(105deg,transparent 0 42%,rgba(0,217,255,.08) 42.3%,transparent 42.8%),
+    repeating-linear-gradient(90deg,transparent 0 79px,rgba(0,217,255,.05) 80px 81px);
+  background-size:auto;
+}
+body:after{
+  content:""; position:fixed; inset:-30% 0 0; pointer-events:none; z-index:100;
+  background:repeating-linear-gradient(178deg,transparent 0 22px,rgba(120,220,255,.08) 23px,transparent 24px 35px);
+  animation:rainDrift 7s linear infinite;
+  mix-blend-mode:screen; opacity:.18;
+}
+@keyframes rainDrift{to{transform:translateY(180px)}}
+.app{width:min(1500px,100%);padding:18px}
+.marquee{
+  border:1px solid rgba(0,217,255,.55);
+  border-left:7px solid var(--red);
+  border-radius:2px;
+  padding:18px 24px;
+  text-align:left;
+  background:
+    linear-gradient(90deg,rgba(255,42,85,.12),transparent 35%),
+    linear-gradient(180deg,rgba(8,28,36,.96),rgba(2,9,12,.98));
+  box-shadow:0 0 0 1px #000,0 0 30px rgba(0,217,255,.12),inset 0 0 50px rgba(0,0,0,.75);
+}
+.marquee:before,.marquee:after{display:none}
+.title{
+  margin:0;
+  font-size:clamp(30px,5vw,66px);
+  letter-spacing:.12em;
+  color:#f4ffff;
+  text-shadow:
+    3px 0 0 rgba(255,42,85,.75),
+    -3px 0 0 rgba(0,217,255,.65),
+    0 0 18px rgba(255,255,255,.18);
+}
+.title:after{
+  content:" // ACTIVE";
+  color:var(--red);
+  font-size:.22em;
+  vertical-align:top;
+  letter-spacing:.2em;
+}
+.subtitle{
+  margin-top:8px;
+  color:var(--cyan);
+  letter-spacing:.24em;
+  font-size:clamp(10px,1.2vw,15px);
+}
+.layout{gap:18px}
+.panel{
+  border-radius:2px;
+  border:1px solid rgba(71,226,255,.38);
+  border-top:3px solid rgba(71,226,255,.65);
+  background:
+    linear-gradient(135deg,rgba(10,25,31,.97),rgba(3,9,12,.98)),
+    repeating-linear-gradient(90deg,transparent 0 30px,rgba(0,217,255,.025) 31px);
+  box-shadow:
+    0 18px 50px rgba(0,0,0,.65),
+    inset 0 0 35px rgba(0,217,255,.045);
+}
+.topbar{gap:8px}
+.stat{
+  border-radius:0;
+  border:1px solid rgba(0,217,255,.32);
+  border-bottom:3px solid rgba(255,42,85,.38);
+  background:#061014;
+  text-align:left;
+  padding:11px 14px;
+  position:relative;
+  overflow:hidden;
+}
+.stat:after{
+  content:""; position:absolute; right:8px; top:8px; width:5px; height:5px;
+  background:var(--green); box-shadow:0 0 8px var(--green);
+}
+.stat small{color:#5ccbd8;letter-spacing:.18em}
+.stat strong{color:#f4ffff;text-shadow:0 0 9px rgba(0,217,255,.55)}
+.board{
+  min-height:300px;
+  border-radius:0;
+  border:1px solid rgba(0,255,156,.42);
+  border-left:5px solid rgba(0,255,156,.7);
+  background:
+    linear-gradient(rgba(0,26,23,.93),rgba(0,13,13,.97)),
+    repeating-linear-gradient(0deg,transparent 0 39px,rgba(0,255,156,.04) 40px),
+    repeating-linear-gradient(90deg,transparent 0 39px,rgba(0,255,156,.035) 40px);
+  box-shadow:inset 0 0 60px rgba(0,255,156,.06),0 0 18px rgba(0,255,156,.07);
+}
+.tile{
+  border-radius:1px;
+  background:linear-gradient(180deg,#d9ffef,#9ccbbb);
+  color:#061310;
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.6),
+    0 0 12px rgba(0,255,156,.12);
+  text-shadow:none;
+}
+.tile.punc{background:#17322e;color:#7af6d4}
+.hint{
+  color:#72b9c2;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  font-style:normal;
+  font-size:12px;
+}
+.keyboard{gap:5px}
+.key{
+  border-radius:1px;
+  border:1px solid rgba(0,217,255,.35);
+  background:linear-gradient(#0e252d,#071318);
+  box-shadow:inset 0 0 12px rgba(0,217,255,.04),0 2px 0 #020607;
+  color:#d9fcff;
+  letter-spacing:.06em;
+}
+.key:hover:not(:disabled){
+  filter:none;
+  transform:translateY(-1px);
+  background:#102e38;
+  border-color:var(--cyan);
+  box-shadow:0 0 14px rgba(0,217,255,.22);
+}
+.key:disabled{opacity:.18}
+.controls{justify-content:flex-start}
+button.action{
+  border-radius:1px;
+  border:1px solid rgba(255,157,0,.6);
+  padding:12px 17px;
+  background:linear-gradient(180deg,#251909,#100c06);
+  color:#ffc35a;
+  box-shadow:inset 0 0 15px rgba(255,157,0,.05),0 0 12px rgba(255,157,0,.06);
+  letter-spacing:.12em;
+  font-size:12px;
+}
+button.action:hover{background:#2e1e08;box-shadow:0 0 14px rgba(255,157,0,.18)}
+button.action.secondary{
+  border-color:rgba(0,217,255,.6);
+  background:linear-gradient(#09222a,#071318);
+  color:#67edff;
+  box-shadow:none;
+}
+button.action.danger{
+  border-color:rgba(255,42,85,.7);
+  background:linear-gradient(#2a0912,#12070a);
+  color:#ff607d;
+  box-shadow:none;
+}
+.message{
+  border-radius:1px;
+  border:1px solid rgba(0,217,255,.2);
+  border-left:4px solid var(--cyan);
+  background:#03090c;
+  text-align:left;
+  color:#9eeaf2;
+  font-family:Consolas,monospace;
+  letter-spacing:.03em;
+}
+.message:before{content:"> SYSTEM: ";color:var(--green)}
+.stage{
+  height:390px;
+  border-radius:1px;
+  border:1px solid rgba(255,42,85,.4);
+  background:
+    linear-gradient(180deg,rgba(7,5,13,.25),rgba(0,0,0,.72)),
+    radial-gradient(circle at 48% 75%,rgba(255,42,85,.22),transparent 22%),
+    linear-gradient(120deg,#070f18,#180a16 48%,#041115);
+  box-shadow:inset 0 0 70px #000;
+}
+.stage:before{
+  content:"LOS ANGELES SECTOR // 23:49";
+  position:absolute;left:16px;bottom:12px;z-index:7;
+  font:10px Consolas,monospace;letter-spacing:.15em;color:rgba(71,226,255,.65);
+}
+.stage:after{
+  content:"";position:absolute;left:0;right:0;top:0;height:42%;
+  background:
+    linear-gradient(90deg,transparent 0 12%,rgba(0,217,255,.07) 12.4%,transparent 12.8% 26%,rgba(255,42,85,.06) 26.5%,transparent 27%),
+    linear-gradient(180deg,transparent,rgba(255,255,255,.018));
+  clip-path:polygon(0 100%,7% 45%,12% 68%,19% 15%,25% 61%,34% 30%,40% 80%,49% 20%,57% 63%,65% 10%,72% 74%,80% 33%,88% 71%,95% 22%,100% 100%);
+  opacity:.9;
+}
+.curtain{display:none}
+.floor{
+  left:8%;right:8%;bottom:-24%;height:48%;
+  background:
+    repeating-linear-gradient(90deg,transparent 0 42px,rgba(0,217,255,.14) 43px),
+    repeating-linear-gradient(0deg,transparent 0 30px,rgba(255,42,85,.12) 31px),
+    #061015;
+  border-radius:0;
+  transform:perspective(300px) rotateX(67deg);
+}
+.stage-text{
+  top:13px;
+  font:700 11px Consolas,monospace;
+  color:#ff607d;
+  text-shadow:0 0 8px rgba(255,42,85,.4);
+  letter-spacing:.16em;
+}
+.host .head{background:#d8b49d;border:1px solid rgba(255,255,255,.2)}
+.host .hair{background:#d6c1a2}
+.host .body{background:linear-gradient(#121c23,#05090c);border:1px solid #55717a}
+.host .arm{background:#d8b49d}
+.host .raygun{
+  width:58px;height:22px;border-radius:1px;
+  background:linear-gradient(90deg,#1b2830,#71868e);
+  border:1px solid var(--red);
+  box-shadow:0 0 16px rgba(255,42,85,.5);
+}
+.host .leg{background:#091217;border:1px solid #30444d}
+.part{
+  border-radius:1px !important;
+  background:
+    linear-gradient(135deg,rgba(0,217,255,.75),rgba(5,42,52,.9)) !important;
+  border:1px solid rgba(100,244,255,.85);
+  box-shadow:inset 0 0 12px rgba(0,217,255,.25),0 0 10px rgba(0,217,255,.12);
+}
+.c-head{border-radius:46% 46% 42% 42% !important}
+.beam{
+  height:3px;
+  background:#ff496b;
+  box-shadow:0 0 5px #fff,0 0 12px #ff2a55,0 0 25px #ff2a55;
+}
+.wheel-wrap{padding:14px}
+.pointer{
+  border-top-color:#ff365e;
+  filter:drop-shadow(0 0 7px rgba(255,42,85,.8));
+}
+.wheel{
+  width:230px;height:230px;
+  border:3px solid rgba(0,217,255,.75);
+  background:
+    conic-gradient(
+      #152a30 0 45deg,#47220c 45deg 90deg,#0c3a3c 90deg 135deg,#291636 135deg 180deg,
+      #3c101c 180deg 225deg,#10293d 225deg 270deg,#173722 270deg 315deg,#33152c 315deg 360deg
+    );
+  box-shadow:
+    0 0 0 7px #071116,
+    0 0 30px rgba(0,217,255,.18),
+    inset 0 0 28px #000;
+}
+.wheel:before{
+  content:"";position:absolute;inset:9px;border:1px dashed rgba(255,255,255,.23);border-radius:50%;
+}
+.wheel:after{
+  content:"PROBABILITY";
+  inset:69px;
+  border-radius:50%;
+  border:1px solid rgba(255,42,85,.7);
+  background:radial-gradient(circle,#170910,#05090c);
+  color:#ff5775;
+  font-size:10px;
+  letter-spacing:.08em;
+  box-shadow:0 0 18px rgba(255,42,85,.15);
+}
+.spin-result{
+  font:700 12px Consolas,monospace;
+  letter-spacing:.12em;
+  color:#6cefff;
+}
+.modal{
+  background:rgba(0,4,6,.9);
+  backdrop-filter:blur(8px);
+}
+.modal-card{
+  border-radius:1px;
+  border:1px solid rgba(0,217,255,.55);
+  border-left:5px solid var(--red);
+  background:linear-gradient(135deg,#0a191f,#04090c);
+  box-shadow:0 0 45px rgba(0,217,255,.13);
+  text-align:left;
+}
+.modal-card h2{
+  margin:5px 0 12px;
+  font-size:34px;
+  letter-spacing:.12em;
+  color:#f0feff;
+  text-shadow:2px 0 var(--red),-2px 0 var(--blue);
+}
+.solvebox input{
+  border-radius:1px;
+  border:1px solid rgba(0,217,255,.6);
+  background:#020608;
+  color:#c9f9ff;
+  font-family:Consolas,monospace;
+}
+footer{
+  font:10px Consolas,monospace;
+  letter-spacing:.13em;
+  color:#4f929a;
+}
+@media(max-width:560px){
+  .wheel{width:185px;height:185px}
+  .wheel:after{inset:54px;font-size:8px}
+}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="marquee">
+    <div class="title">REPLICANT ELIMINATION</div>
+    <div class="subtitle">CINEMATIC MEMORY VERIFICATION // SECTOR 06</div>
+  </header>
+
+  <div class="layout">
+    <main class="panel">
+      <div class="topbar">
+        <div class="stat"><small>Score</small><strong id="score">0</strong></div>
+        <div class="stat"><small>Round</small><strong id="round">1</strong></div>
+        <div class="stat"><small>Wrong</small><strong><span id="wrong">0</span>/6</strong></div>
+      </div>
+
+      <div class="board"><div id="quoteGrid" class="quote-grid"></div></div>
+      <div id="hint" class="hint"></div>
+      <div id="keyboard" class="keyboard"></div>
+
+      <div class="controls">
+        <button class="action" id="spinBtn">◉ INIT DIAL</button>
+        <button class="action secondary" id="solveBtn">◇ VERIFY MEMORY</button>
+        <button class="action danger" id="newBtn">↻ NEXT SUBJECT</button>
+      </div>
+
+      <div id="message" class="message">Initialize the probability dial, then select a consonant.</div>
+    </main>
+
+    <aside class="right">
+      <section class="panel">
+        <div class="stage">
+          <div class="curtain left"></div><div class="curtain right"></div>
+          <div class="floor"></div>
+          <div class="stage-text">IDENTITY ERROR // DISASSEMBLY PROTOCOL ARMED</div>
+          <div class="host">
+            <div class="hair"></div><div class="head"></div><div class="body"></div>
+            <div class="arm"></div><div class="raygun"></div><div class="leg l"></div><div class="leg r"></div>
+          </div>
+          <div class="beam" id="beam"></div>
+          <div class="contestant" id="contestant">
+            <div class="part c-head" data-part="0"></div>
+            <div class="part c-arm-l" data-part="1"></div>
+            <div class="part c-arm-r" data-part="2"></div>
+            <div class="part c-body" data-part="3"></div>
+            <div class="part c-leg-l" data-part="4"></div>
+            <div class="part c-leg-r" data-part="5"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="wheel-wrap">
+          <div class="pointer"></div>
+          <div class="wheel" id="wheel"></div>
+        </div>
+        <div class="spin-result">Wheel Value: <span id="wheelValue">—</span></div>
+      </section>
+    </aside>
+  </div>
+  <footer>OFF-WORLD MEMORY BUREAU // CINEMATIC QUOTE VERIFICATION TERMINAL</footer>
+</div>
+
+<div class="modal" id="solveModal">
+  <div class="modal-card">
+    <h2>MEMORY VERIFY</h2>
+    <p>Enter the complete cinematic memory fragment.</p>
+    <div class="solvebox">
+      <input id="solveInput" autocomplete="off" placeholder="ENTER MEMORY FRAGMENT">
+      <button class="action" id="submitSolve">Submit</button>
+    </div>
+    <button class="action secondary" id="cancelSolve">Cancel</button>
+  </div>
+</div>
+
+<div class="modal" id="endModal">
+  <div class="modal-card">
+    <h2 id="endTitle">Round Over!</h2>
+    <p id="endText"></p>
+    <button class="action" id="nextRound">Next Quote</button>
+  </div>
+</div>
+
+<script>
+const QUOTES = [
+  ["MAY THE FORCE BE WITH YOU","Space opera classic"],
+  ["HERE'S LOOKING AT YOU KID","Wartime romance"],
+  ["YOU CAN'T HANDLE THE TRUTH","Courtroom drama"],
+  ["I'LL BE BACK","Time-traveling action"],
+  ["THERE'S NO PLACE LIKE HOME","Technicolor fantasy"],
+  ["KEEP YOUR FRIENDS CLOSE BUT YOUR ENEMIES CLOSER","Crime sequel"],
+  ["WHY SO SERIOUS","Comic-book crime thriller"],
+  ["I SEE DEAD PEOPLE","Supernatural thriller"],
+  ["JUST KEEP SWIMMING","Animated ocean adventure"],
+  ["TO INFINITY AND BEYOND","Animated toy adventure"],
+  ["WAKANDA FOREVER","Superhero epic"],
+  ["I AM GROOT","Cosmic superhero comedy"],
+  ["HOUSTON WE HAVE A PROBLEM","Space mission drama"],
+  ["SHOW ME THE MONEY","Sports romance"],
+  ["YOU TALKIN TO ME","Urban character drama"],
+  ["E T PHONE HOME","Alien family adventure"],
+  ["I FEEL THE NEED THE NEED FOR SPEED","Naval aviation action"],
+  ["NOBODY PUTS BABY IN A CORNER","Dance romance"],
+  ["CARPE DIEM SEIZE THE DAY BOYS","Boarding-school drama"],
+  ["YOU'RE GONNA NEED A BIGGER BOAT","Shark thriller"],
+  ["I AM YOUR FATHER","Space fantasy sequel"],
+  ["LIFE IS LIKE A BOX OF CHOCOLATES","American life story"],
+  ["AS IF","Teen comedy"],
+  ["I VOLUNTEER AS TRIBUTE","Dystopian survival"],
+  ["THE FIRST RULE OF FIGHT CLUB","Underground drama"],
+  ["I'M THE KING OF THE WORLD","Ocean-liner romance"],
+  ["THIS IS SPARTA","Ancient-war action"],
+  ["I'M WALKING HERE","New York drama"],
+  ["GET AWAY FROM HER YOU","Science-fiction action"],
+  ["THE DUDE ABIDES","Cult comedy"],
+  ["I DRINK YOUR MILKSHAKE","Oil-boom drama"],
+  ["YOU HAD ME AT HELLO","Sports-agent romance"],
+  ["THE CALLS ARE COMING FROM INSIDE THE HOUSE","Classic suspense"],
+  ["EVERY TIME A BELL RINGS AN ANGEL GETS HIS WINGS","Holiday classic"],
+  ["FRANKLY MY DEAR I DON'T GIVE A DAMN","Civil-war romance"],
+  ["GO AHEAD MAKE MY DAY","Police thriller"],
+  ["I'M AS MAD AS HELL","Television satire"],
+  ["BOND JAMES BOND","Spy franchise"],
+  ["GREED FOR LACK OF A BETTER WORD IS GOOD","Wall Street drama"],
+  ["I LOVE THE SMELL OF NAPALM IN THE MORNING","War epic"],
+  ["ROADHOUSE","Action cult favorite"],
+  ["THAT'LL DO PIG THAT'LL DO","Family farm story"],
+  ["YOU MAKE ME WANT TO BE A BETTER MAN","Romantic comedy-drama"],
+  ["I'M HAVING AN OLD FRIEND FOR DINNER","Psychological thriller"],
+  ["THERE IS NO SPOON","Cyberpunk action"],
+  ["THE POWER OF CHRIST COMPELS YOU","Possession horror"],
+  ["THEY MAY TAKE OUR LIVES BUT THEY'LL NEVER TAKE OUR FREEDOM","Historical epic"],
+  ["I'M TOO OLD FOR THIS","Buddy-cop action"],
+  ["I'LL HAVE WHAT SHE'S HAVING","New York romance"],
+  ["BIG THINGS HAVE SMALL BEGINNINGS","Science-fiction prequel"],
+  ["YOU SHALL NOT PASS","Fantasy epic"],
+  ["I AM SERIOUS AND DON'T CALL ME SHIRLEY","Airplane comedy"],
+  ["THE STUFF THAT DREAMS ARE MADE OF","Film noir"],
+  ["BADGES WE DON'T NEED NO BADGES","Treasure adventure"],
+  ["I HAVE COME HERE TO CHEW BUBBLEGUM AND KICK","Science-fiction satire"],
+  ["THESE GO TO ELEVEN","Rock mockumentary"],
+  ["I'M THE DUDE PLAYING THE DUDE","War comedy"],
+  ["YOU ARE A TOY","Animated buddy comedy"],
+  ["THIS IS THE BEGINNING OF A BEAUTIFUL FRIENDSHIP","Wartime romance"],
+  ["I'LL GET YOU MY PRETTY","Fantasy classic"]
+];
+
+const wheelValues = [100,200,300,400,500,600,700,800];
+let state = {};
+let wheelRotation = 0;
+
+const el = id => document.getElementById(id);
+
+function normalize(s){ return s.toUpperCase().replace(/[^A-Z]/g,""); }
+
+function newRound(){
+  let pick = QUOTES[Math.floor(Math.random()*QUOTES.length)];
+  state = {
+    quote:pick[0],
+    hint:pick[1],
+    guessed:new Set(),
+    wrong:0,
+    score:state.score || 0,
+    round:(state.round || 0) + 1,
+    wheelValue:null,
+    canGuess:false,
+    over:false
+  };
+  if(state.round===1) state.round=1;
+  document.querySelectorAll(".part").forEach(p=>p.classList.remove("gone"));
+  updateAll();
+  setMessage("Initialize the probability dial, then select a consonant.");
+}
+
+function updateAll(){
+  el("score").textContent=state.score;
+  el("round").textContent=state.round;
+  el("wrong").textContent=state.wrong;
+  el("hint").textContent="Category clue: "+state.hint;
+  renderBoard();
+  renderKeyboard();
+}
+
+function renderBoard(){
+  const g=el("quoteGrid"); g.innerHTML="";
+  [...state.quote].forEach(ch=>{
+    const d=document.createElement("div");
+    if(ch===" "){d.className="tile space";d.textContent="";}
+    else if(/[A-Z]/.test(ch)){
+      d.className="tile";
+      d.textContent=state.guessed.has(ch) ? ch : "";
+    } else {d.className="tile punc";d.textContent=ch;}
+    g.appendChild(d);
+  });
+}
+
+function renderKeyboard(){
+  const k=el("keyboard"); k.innerHTML="";
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(letter=>{
+    const b=document.createElement("button");
+    b.className="key"; b.textContent=letter;
+    b.disabled=state.guessed.has(letter)||state.over;
+    b.onclick=()=>guess(letter);
+    k.appendChild(b);
+  });
+}
+
+function setMessage(t){el("message").textContent=t;}
+
+function spin(){
+  if(state.over) return;
+  const idx=Math.floor(Math.random()*wheelValues.length);
+  const value=wheelValues[idx];
+  const extra=1080+Math.floor(Math.random()*720);
+  wheelRotation+=extra;
+  el("wheel").style.transform=`rotate(${wheelRotation}deg)`;
+  el("spinBtn").disabled=true;
+  setMessage("Probability engine calculating outcome...");
+  setTimeout(()=>{
+    state.wheelValue=value;
+    state.canGuess=true;
+    el("wheelValue").textContent="$"+value;
+    setMessage(`Credit value $${value}. Select consonant.`);
+    el("spinBtn").disabled=false;
+  },2800);
+}
+
+function guess(letter){
+  if(state.over) return;
+  const vowels="AEIOU";
+  if(!state.canGuess && !vowels.includes(letter)){
+    setMessage("Probability dial required before consonant selection.");
+    return;
+  }
+  if(vowels.includes(letter)){
+    if(state.score<250){
+      setMessage("Vowel access requires 250 credits.");
+      return;
+    }
+    state.score-=250;
+  }
+
+  state.guessed.add(letter);
+  const count=[...state.quote].filter(c=>c===letter).length;
+
+  if(count>0){
+    if(!vowels.includes(letter)){
+      state.score += (state.wheelValue||100)*count;
+      state.canGuess=false;
+      state.wheelValue=null;
+      el("wheelValue").textContent="—";
+    }
+    setMessage(`${letter} appears ${count} time${count===1?"":"s"}!`);
+  }else{
+    state.wrong++;
+    state.score=Math.max(0,state.score-100);
+    state.canGuess=false;
+    state.wheelValue=null;
+    el("wheelValue").textContent="—";
+    zapPart(state.wrong-1);
+    setMessage(`Negative match: ${letter}. Elimination pulse discharged.`);
+  }
+
+  updateAll();
+  checkRound();
+}
+
+function zapPart(index){
+  const beam=el("beam");
+  beam.classList.remove("fire"); void beam.offsetWidth; beam.classList.add("fire");
+  setTimeout(()=>{
+    const p=document.querySelector(`[data-part="${index}"]`);
+    if(p) p.classList.add("gone");
+  },240);
+}
+
+function checkRound(){
+  const letters=[...new Set(state.quote.match(/[A-Z]/g)||[])];
+  if(letters.every(l=>state.guessed.has(l))){
+    state.over=true;state.score+=1000;
+    updateAll();showEnd(true,"You revealed the entire quote! Bonus: $1,000.");
+  }else if(state.wrong>=6){
+    state.over=true;updateAll();
+    showEnd(false,`The quote was: “${state.quote}”`);
+  }
+}
+
+function showEnd(win,text){
+  el("endTitle").textContent=win?"VERIFIED HUMAN":"REPLICANT ELIMINATED";
+  el("endText").textContent=text;
+  el("endModal").classList.add("show");
+}
+
+el("spinBtn").onclick=spin;
+el("newBtn").onclick=()=>{state.round=Math.max(0,state.round-1);newRound();};
+el("solveBtn").onclick=()=>{if(!state.over){el("solveInput").value="";el("solveModal").classList.add("show");setTimeout(()=>el("solveInput").focus(),50)}};
+el("cancelSolve").onclick=()=>el("solveModal").classList.remove("show");
+el("submitSolve").onclick=()=>{
+  const val=el("solveInput").value;
+  if(!val.trim()) return;
+  el("solveModal").classList.remove("show");
+  if(normalize(val)===normalize(state.quote)){
+    state.score+=1500;state.over=true;
+    [...state.quote].forEach(c=>{if(/[A-Z]/.test(c))state.guessed.add(c)});
+    updateAll();showEnd(true,"Perfect solve! Bonus: $1,500.");
+  }else{
+    state.wrong++;
+    state.score=Math.max(0,state.score-250);
+    zapPart(state.wrong-1);updateAll();
+    setMessage("Memory verification failed. Elimination pulse discharged.");
+    checkRound();
+  }
+};
+el("solveInput").addEventListener("keydown",e=>{if(e.key==="Enter")el("submitSolve").click()});
+el("nextRound").onclick=()=>{el("endModal").classList.remove("show");newRound()};
+
+document.addEventListener("keydown",e=>{
+  if(el("solveModal").classList.contains("show")||el("endModal").classList.contains("show"))return;
+  const key=e.key.toUpperCase();
+  if(/^[A-Z]$/.test(key))guess(key);
+});
+
+state={score:0,round:0};
+newRound();
+</script>
+</body>
+</html>
